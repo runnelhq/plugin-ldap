@@ -426,44 +426,53 @@ func detectInput(ctx context.Context, c inputConfig, limit int) (runnel.Detectio
 	return d, nil
 }
 
+// valueKinds says what all values of an attribute have in common: several values per
+// entry, whole numbers, TRUE/FALSE, generalized times with zone, or bytes that are not text.
+type valueKinds struct {
+	multi, ints, bools, times, binary bool
+}
+
+// see takes the values of one entry into account.
+func (k *valueKinds) see(values [][]byte) {
+	k.multi = k.multi || len(values) > 1
+	for _, b := range values {
+		text := string(b)
+		k.binary = k.binary || !utf8.Valid(b)
+		if _, err := strconv.ParseInt(text, 10, 64); err != nil || (len(text) > 1 && text[0] == '0') {
+			k.ints = false
+		}
+		if up := strings.ToUpper(text); up != "TRUE" && up != "FALSE" {
+			k.bools = false
+		}
+		if m := generalizedTime.FindStringSubmatch(text); m == nil || m[7] == "" {
+			k.times = false
+		}
+	}
+}
+
 // propose chooses the type of an attribute from its values.
 func propose(name string, vals [][][]byte) runnel.DetectedField {
 	f := runnel.DetectedField{Name: name, Type: runnel.TypeString}
 	for _, v := range vals[:min(len(vals), maxSamples)] {
 		f.Values = append(f.Values, strings.Join(decodeValues(name, v), "; "))
 	}
-	multi, ints, bools, times, binaryValues := false, true, true, true, false
+	k := valueKinds{ints: true, bools: true, times: true}
 	for _, v := range vals {
-		multi = multi || len(v) > 1
-		for _, b := range v {
-			text := string(b)
-			if !utf8.Valid(b) {
-				binaryValues = true
-			}
-			if _, err := strconv.ParseInt(text, 10, 64); err != nil || (len(text) > 1 && text[0] == '0') {
-				ints = false
-			}
-			if up := strings.ToUpper(text); up != "TRUE" && up != "FALSE" {
-				bools = false
-			}
-			if m := generalizedTime.FindStringSubmatch(text); m == nil || m[7] == "" {
-				times = false
-			}
-		}
+		k.see(v)
 	}
 	lower := strings.ToLower(name)
 	switch {
-	case multi:
+	case k.multi:
 		f.Type, f.Note = runnel.TypeJSON, "several values per entry: a list (type string joins them with separator)"
 	case slices.Contains(fileTimeAttributes, lower):
 		f.Type, f.Note = runnel.TypeDatetime, "Active Directory file time"
-	case binaryValues && lower != "objectguid" && lower != "objectsid":
+	case k.binary && lower != "objectguid" && lower != "objectsid":
 		f.Type, f.Note = runnel.TypeBinary, "binary values"
-	case times:
+	case k.times:
 		f.Type = runnel.TypeDatetime
-	case bools:
+	case k.bools:
 		f.Type = runnel.TypeBool
-	case ints:
+	case k.ints:
 		f.Type = runnel.TypeInt
 	}
 	return f

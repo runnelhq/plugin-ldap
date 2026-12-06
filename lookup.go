@@ -390,17 +390,7 @@ func filterValue(v any) (text string, empty bool, err error) {
 func initLookup(_ context.Context, in runnel.InitInput, c lookupConfig) runnel.InitResult {
 	var res runnel.InitResult
 	problem := func(path, msg string) { res.Problems = append(res.Problems, runnel.Problem{Path: path, Message: msg}) }
-	if c.Filter != "" && !strings.Contains(c.Filter, "${") {
-		if t, err := parseTemplate(c.Filter); err != nil {
-			problem("filter", err.Error())
-		} else if !in.Input.Open {
-			for _, k := range t.keys {
-				if in.Input.Fields.Index(k) < 0 {
-					problem("filter", fmt.Sprintf("filter uses {%s}, but field %q is not in the input", k, k))
-				}
-			}
-		}
-	}
+	checkLookupFilter(in.Input, c.Filter, problem)
 	if c.Scope != "" && !strings.Contains(c.Scope, "${") {
 		if _, err := scopeOf(c.Scope); err != nil {
 			problem("scope", err.Error())
@@ -409,16 +399,41 @@ func initLookup(_ context.Context, in runnel.InitInput, c lookupConfig) runnel.I
 	if len(c.Fields) == 0 {
 		problem("fields", "name at least one field to add")
 	}
-	fields := checkFields(c.Fields, problem)
+	out, _ := lookupOutput(in.Input.Fields, validFields(c.Fields, checkFields(c.Fields, problem)))
+	res.Output = &runnel.RecordSchema{Fields: out, Open: in.Input.Open}
+	return res
+}
+
+// checkLookupFilter checks the syntax of filter and, with a closed input, that its fields
+// are in the input; a filter with ${…} is checked when it runs.
+func checkLookupFilter(in runnel.RecordSchema, filter string, problem func(path, msg string)) {
+	if filter == "" || strings.Contains(filter, "${") {
+		return
+	}
+	t, err := parseTemplate(filter)
+	if err != nil {
+		problem("filter", err.Error())
+		return
+	}
+	if in.Open {
+		return
+	}
+	for _, k := range t.keys {
+		if in.Fields.Index(k) < 0 {
+			problem("filter", fmt.Sprintf("filter uses {%s}, but field %q is not in the input", k, k))
+		}
+	}
+}
+
+// validFields returns the fields that checkFields kept (checked), each name once.
+func validFields(fields []inputField, checked runnel.Fields) []inputField {
 	var valid []inputField
-	for _, f := range c.Fields {
-		if fields.Index(f.Name) >= 0 && !slices.ContainsFunc(valid, func(v inputField) bool { return v.Name == f.Name }) {
+	for _, f := range fields {
+		if checked.Index(f.Name) >= 0 && !slices.ContainsFunc(valid, func(v inputField) bool { return v.Name == f.Name }) {
 			valid = append(valid, f)
 		}
 	}
-	out, _ := lookupOutput(in.Input.Fields, valid)
-	res.Output = &runnel.RecordSchema{Fields: out, Open: in.Input.Open}
-	return res
+	return valid
 }
 
 // lru keeps the answers of the last filters; size 0 keeps none.

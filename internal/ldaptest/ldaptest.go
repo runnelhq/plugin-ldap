@@ -86,18 +86,7 @@ var slapdPaths = []string{"/usr/sbin/slapd", "/usr/local/sbin/slapd", "/usr/loca
 // Start starts slapd and stops it at the end of the test.
 func Start(t testing.TB) *Server {
 	t.Helper()
-	slapd := os.Getenv("SLAPD")
-	if slapd == "" {
-		for _, p := range slapdPaths {
-			if _, err := os.Stat(p); err == nil {
-				slapd = p
-				break
-			}
-		}
-	}
-	if slapd == "" {
-		t.Skip("slapd is not installed (apt-get install slapd); set SLAPD to its path")
-	}
+	slapd := findSlapd(t)
 	dir := t.TempDir()
 	caFile, certFile, keyFile := writeCertificates(t, dir)
 	dbDir := filepath.Join(dir, "db")
@@ -159,21 +148,42 @@ access to *
 		_ = cmd.Wait()
 	})
 	for _, p := range []int{port, tlsPort} {
-		deadline := time.Now().Add(10 * time.Second)
-		for {
-			var d net.Dialer
-			c, err := d.DialContext(ctx, "tcp", fmt.Sprintf("127.0.0.1:%d", p))
-			if err == nil {
-				_ = c.Close()
-				break
-			}
-			if time.Now().After(deadline) {
-				t.Fatalf("slapd does not listen on %d: %v\n%s", p, err, log.String())
-			}
-			time.Sleep(50 * time.Millisecond)
+		if err := waitListening(ctx, p); err != nil {
+			t.Fatalf("slapd does not listen on %d: %v\n%s", p, err, log.String())
 		}
 	}
 	return s
+}
+
+// findSlapd returns the path of slapd from SLAPD or the usual places, or skips the test.
+func findSlapd(t testing.TB) string {
+	t.Helper()
+	if slapd := os.Getenv("SLAPD"); slapd != "" {
+		return slapd
+	}
+	for _, p := range slapdPaths {
+		if _, err := os.Stat(p); err == nil {
+			return p
+		}
+	}
+	t.Skip("slapd is not installed (apt-get install slapd); set SLAPD to its path")
+	return ""
+}
+
+// waitListening waits up to 10 seconds until a port of 127.0.0.1 accepts connections.
+func waitListening(ctx context.Context, port int) error {
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		var d net.Dialer
+		c, err := d.DialContext(ctx, "tcp", fmt.Sprintf("127.0.0.1:%d", port))
+		if err == nil {
+			return c.Close()
+		}
+		if time.Now().After(deadline) {
+			return err
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
 }
 
 func write(t testing.TB, path, content string) {
