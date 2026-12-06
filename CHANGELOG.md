@@ -1,5 +1,12 @@
 # Änderungen
 
+## Unveröffentlicht (v0.2.0)
+
+- Transform `ldap.lookup`: ergänzt jeden Datensatz um die Attribute des passenden Eintrags (wie `db.lookup`). Der
+  Filter nimmt Felder des Datensatzes über `{name}` auf, maskiert für LDAP; `fields` wie bei `ldap.input`;
+  `notFound` (`keep`, `drop`, `error`), `multiple` (`first`, `error`), Cache der Antworten (`cache`, Standard 1000),
+  Fehler-Link, Prüfung über `transform.init` und Referenz für Katalog und Hilfe.
+
 ## v0.1.0 (2026-11-26)
 
 - Erste Version: Connection-Typ `ldap` (ldaps, StartTLS, eigene CA, Test im Editor), Actions `ldap.search` (Paged

@@ -1,7 +1,7 @@
 # plugin-ldap – LDAP und Active Directory für Runnel
 
 Offizielles [Runnel](https://github.com/runnelhq/runnel)-Plugin: sucht in Verzeichnissen (Active Directory, OpenLDAP
-u. a.), prüft Anmeldungen, ändert Einträge und liest Einträge als Datensätze in Pipelines. Gebaut mit dem [Go-SDK](https://github.com/runnelhq/sdk-go) und
+u. a.), prüft Anmeldungen, ändert Einträge, liest Einträge als Datensätze in Pipelines und ergänzt Datensätze um die Attribute des passenden Eintrags. Gebaut mit dem [Go-SDK](https://github.com/runnelhq/sdk-go) und
 [go-ldap](https://github.com/go-ldap/ldap) (MIT).
 
 | | |
@@ -9,8 +9,8 @@ u. a.), prüft Anmeldungen, ändert Einträge und liest Einträge als Datensätz
 | Namensraum | `ldap` |
 | Connection-Typ | `ldap` (mit „Test connection“ im Editor) |
 | Actions | `ldap.search`, `ldap.authenticate`, `ldap.add`, `ldap.modify`, `ldap.delete` |
-| Transforms | `ldap.input` (Eingabe mit „Detect fields“) |
-| Runnel | Actions und Connection-Typ ab S49c, `ldap.input` ab S50b; Referenz (Ergebnis, Fehler, Grenzen) in Katalog und Hilfe ab E15b |
+| Transforms | `ldap.input` (Eingabe mit „Detect fields“), `ldap.lookup` (Nachschlagen je Datensatz) |
+| Runnel | Actions und Connection-Typ ab S49c, `ldap.input` und `ldap.lookup` ab S50b; Referenz (Ergebnis, Fehler, Grenzen) in Katalog und Hilfe ab E15b |
 | Lizenz | MIT; Lizenzen der Abhängigkeiten in `THIRD_PARTY_NOTICES` und in der SBOM (`.cdx.json`) jedes Archivs |
 
 ## Installieren
@@ -30,18 +30,18 @@ Das sind die Systeme, für die es Runnel gibt. Das Archiv eines anderen Systems 
 darin nennt nur das Programm ihres Systems.
 
 ```powershell
-Get-FileHash .\runnel-plugin-ldap_0.1.0_windows_amd64.zip -Algorithm SHA256
+Get-FileHash .\runnel-plugin-ldap_0.2.0_windows_amd64.zip -Algorithm SHA256
 # muss mit der Zeile in SHA256SUMS übereinstimmen
 ```
 
 Wer mehr Sicherheit will, prüft zusätzlich die Herkunft mit der GitHub-CLI:
-`gh attestation verify runnel-plugin-ldap_0.1.0_windows_amd64.zip --repo runnelhq/plugin-ldap`. Zu jedem Archiv gibt
+`gh attestation verify runnel-plugin-ldap_0.2.0_windows_amd64.zip --repo runnelhq/plugin-ldap`. Zu jedem Archiv gibt
 es eine SBOM (`.cdx.json`, CycloneDX) mit allen eingebauten Komponenten und ihren Lizenzen.
 
 **2. In das Projekt entpacken,** sodass `plugins/ldap/plugin.yaml` entsteht:
 
 ```powershell
-Expand-Archive .\runnel-plugin-ldap_0.1.0_windows_amd64.zip -DestinationPath D:\flows\plugins
+Expand-Archive .\runnel-plugin-ldap_0.2.0_windows_amd64.zip -DestinationPath D:\flows\plugins
 ```
 
 ```text
@@ -73,9 +73,9 @@ runnel plugins D:\flows
 ```
 
 Das Plugin steht dort als `trusted` mit seinen Typen. Danach stehen sie in Workflows und Pipelines und in der Palette des
-Editors bereit (die Actions in der Gruppe „Plugin: ldap“, `ldap.input` unter den Eingaben); `runnel validate D:\flows` prüft die Dateien, die sie nutzen.
+Editors bereit (die Actions in der Gruppe „Plugin: ldap“, `ldap.input` unter den Eingaben, `ldap.lookup` unter „Combine“); `runnel validate D:\flows` prüft die Dateien, die sie nutzen.
 
-**5. Connection anlegen.** Die Actions und `ldap.input` brauchen eine Connection vom Typ `ldap`, z. B.
+**5. Connection anlegen.** Die Actions, `ldap.input` und `ldap.lookup` brauchen eine Connection vom Typ `ldap`, z. B.
 `connections/ad.yaml` (siehe [Connection](#connection)); im Editor prüft „Test connection“ die Anmeldung.
 
 **Update:** den Ordner `plugins/ldap/` durch den Inhalt des neuen Archivs ersetzen und erneut
@@ -252,8 +252,57 @@ links:
 - `runnel validate` prüft über `transform.init` Filter, `scope` und `fields` (Namen doppelt, unbekannter Typ), ohne
   sich zu verbinden; die Felder sind danach für folgende Transforms bekannt.
 
+### Transform `ldap.lookup` – Datensätze um einen Eintrag ergänzen
+
+Sucht je Datensatz den passenden Eintrag und hängt dessen Attribute als Felder an – wie ein Left Join, ähnlich
+`db.lookup`. `{name}` im Filter steht für den Wert des Feldes `name` im Datensatz, maskiert für LDAP; Werte von außen
+kommen so nie ungeprüft in den Filter.
+
+```yaml
+transforms:
+  - id: orders
+    type: csv.input
+    with: { path: orders.csv, fields: [{ name: orderId }, { name: email }] }
+  - id: user
+    type: ldap.lookup
+    with:
+      connection: ad
+      baseDn: OU=Users,DC=example,DC=com
+      filter: (&(objectClass=user)(mail={email}))
+      fields:                       # Aufbau wie bei ldap.input
+        - { name: login, from: sAMAccountName }
+        - { name: department }
+        - { name: groups, from: memberOf, type: json }
+      notFound: keep                # keep (Standard): Felder leer; drop; error: Fehler-Link
+      multiple: first               # first (Standard): erster Eintrag des Servers; error: Fehler-Link
+      # cache: 1000                 # Antworten im Speicher, je Filter; 0: jede Suche zum Server
+  - id: write
+    type: csv.output
+    with: { path: orders-with-users.csv }
+  - id: unknown
+    type: csv.output
+    with: { path: unknown-users.csv }
+links:
+  - { from: orders, to: user }
+  - { from: user, to: write }
+  - { from: user, to: unknown, type: error }
+```
+
+- `fields` und ihre Typen wie bei `ldap.input`; ein Feld mit dem Namen eines vorhandenen Feldes ersetzt es.
+- Ist ein Feld im Filter leer (`null` oder leerer Text), passt kein Eintrag – ohne Suche. Zahlen, `TRUE`/`FALSE`,
+  Zeiten (als LDAP-Zeit `20261124103000Z`) und binäre Werte (Byte für Byte, z. B. für `objectGUID`) werden passend
+  geschrieben; eine Liste oder ein Objekt im Filter schickt den Datensatz auf den Fehler-Link.
+- Auf den **Fehler-Link** (`_error`, `_errorField`) gehen Datensätze unverändert bei `notFound: error` oder
+  `multiple: error` und wenn ein gefundener Wert nicht zum Typ seines Feldes passt; ohne Fehler-Link hält die
+  Pipeline an.
+- Jede Suche liest höchstens zwei Einträge (einen zum Übernehmen, einen zweiten, um „mehrere“ zu erkennen). Gleiche
+  Filter beantwortet der Cache (Standard 1000 Antworten); am Ende steht im Log, wie viele Datensätze gefunden wurden
+  und wie viele Suchen nötig waren. `copies` in der Pipeline startet mehrere Kopien mit je eigener Verbindung.
+- `runnel validate` prüft über `transform.init` Filter, `scope` und `fields` und ob die Felder im Filter in den
+  Datensätzen vorkommen, ohne sich zu verbinden.
+
 Nicht enthalten (Ideen für später): Passwörter in Active Directory setzen (`unicodePwd`), Einträge umbenennen oder
-verschieben (`modifyDN`), Kerberos/NTLM-Anmeldung, ein Transform zum Nachschlagen je Datensatz (`ldap.lookup`).
+verschieben (`modifyDN`), Kerberos/NTLM-Anmeldung.
 
 ## Entwickeln
 
@@ -273,5 +322,5 @@ Unter Ubuntu verhindert das AppArmor-Profil von `slapd` den Zugriff auf temporä
 ein echtes Active Directory gibt es keine automatischen Tests – dafür einmal von Hand (Suche mit Paging,
 `objectGUID`/`objectSid`, Anmeldung mit `user@domain`).
 
-Die Version in `plugin.yaml` und `version` in `main.go` passen zum Tag (`v0.1.0`); ein Test prüft das. Änderungen
+Die Version in `plugin.yaml` und `version` in `main.go` passen zum Tag (`v0.2.0`); ein Test prüft das. Änderungen
 stehen in [CHANGELOG.md](CHANGELOG.md).
