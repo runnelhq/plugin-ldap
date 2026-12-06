@@ -88,14 +88,17 @@ func (c inputConfig) base() string {
 	return c.Connection.BaseDN
 }
 
-func (c inputConfig) attributes() []string {
+func (c inputConfig) attributes() []string { return attributesOf(c.Fields) }
+
+// attributesOf lists the attributes to request for fields; "1.1" asks for none, only the DN.
+func attributesOf(fields []inputField) []string {
 	var out []string
-	for _, f := range c.Fields {
+	for _, f := range fields {
 		if a := f.attribute(); !strings.EqualFold(a, "dn") && !slices.Contains(out, a) {
 			out = append(out, a)
 		}
 	}
-	if len(c.Fields) > 0 && len(out) == 0 {
+	if len(fields) > 0 && len(out) == 0 {
 		return []string{"1.1"} // only the DN
 	}
 	return out
@@ -339,8 +342,16 @@ func initInput(_ context.Context, _ runnel.InitInput, c inputConfig) runnel.Init
 		res.Output = &runnel.RecordSchema{Fields: runnel.Fields{{Name: "dn", Type: runnel.TypeString}}, Open: true}
 		return res
 	}
+	out := checkFields(c.Fields, problem)
+	res.Output = &runnel.RecordSchema{Fields: out}
+	return res
+}
+
+// checkFields reports names that are missing or listed twice and unknown types, and returns
+// the fields without these mistakes.
+func checkFields(fields []inputField, problem func(path, msg string)) runnel.Fields {
 	out := runnel.Fields{}
-	for i, f := range c.Fields {
+	for i, f := range fields {
 		switch {
 		case f.Name == "":
 			problem(fmt.Sprintf("fields[%d].name", i), "the field has no name")
@@ -354,8 +365,7 @@ func initInput(_ context.Context, _ runnel.InitInput, c inputConfig) runnel.Init
 		}
 		out = append(out, runnel.Field{Name: f.Name, Type: f.typ()})
 	}
-	res.Output = &runnel.RecordSchema{Fields: out}
-	return res
+	return out
 }
 
 // fileTimeAttributes hold Active Directory file times as numbers.

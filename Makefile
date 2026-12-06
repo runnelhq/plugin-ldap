@@ -27,12 +27,13 @@ lint:
 fmt:
 	$(GOLANGCI_LINT) fmt ./...
 
-## fuzz: Filter mit Platzhaltern und Zeitangaben mit zufälligen Eingaben
+## fuzz: Filter mit Platzhaltern, Werte für Filter und Zeitangaben mit zufälligen Eingaben
 fuzz:
 	go test -run '^$$' -fuzz FuzzFillFilter -fuzztime $(FUZZTIME) .
 	go test -run '^$$' -fuzz FuzzParseTime -fuzztime $(FUZZTIME) .
+	go test -run '^$$' -fuzz FuzzFilterValue -fuzztime $(FUZZTIME) .
 
-## bench: Umwandeln von Einträgen in Datensätze
+## bench: Umwandeln von Einträgen in Datensätze, Nachschlagen aus dem Cache
 bench:
 	go test -run '^$$' -bench . -benchmem .
 

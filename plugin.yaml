@@ -1,7 +1,7 @@
 kind: Plugin
 apiVersion: runnel/v1
 name: ldap
-version: 0.1.0
+version: 0.2.0
 description: Searches, checks sign-ins and changes entries in LDAP directories such as Active Directory
 namespace: ldap
 executable:

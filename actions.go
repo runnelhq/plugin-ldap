@@ -186,10 +186,18 @@ func fillFilter(filter string, values map[string]string) (string, error) {
 	if missing != "" {
 		return "", fmt.Errorf("filter uses {%s}, which is not in filterValues", missing)
 	}
-	if _, err := ldap.CompileFilter(out); err != nil {
-		return "", fmt.Errorf("invalid filter %q: %s", out, strings.TrimPrefix(err.Error(), "LDAP Result Code 201 \"Filter Compile Error\": "))
+	if err := checkFilter(out, out); err != nil {
+		return "", err
 	}
 	return out, nil
+}
+
+// checkFilter checks the syntax of a filled filter; the message shows the filter as shown.
+func checkFilter(filled, shown string) error {
+	if _, err := ldap.CompileFilter(filled); err != nil {
+		return fmt.Errorf("invalid filter %q: %s", shown, strings.TrimPrefix(err.Error(), "LDAP Result Code 201 \"Filter Compile Error\": "))
+	}
+	return nil
 }
 
 func scopeOf(s string) (int, error) {
