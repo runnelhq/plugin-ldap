@@ -57,10 +57,11 @@ jobs:
             echo "::error::Tag $version already exists"
             exit 1
           fi
-          # The version in plugin.yaml must match the tag (a test checks main.go against plugin.yaml).
-          yaml_version="$(sed -n 's/^version:[[:space:]]*//p' plugin.yaml)"
+          # The version in <name>.plugin.yaml must match the tag (a test checks main.go against it).
+          plugin_file="$(ls ./*.plugin.yaml)"
+          yaml_version="$(sed -n 's/^version:[[:space:]]*//p' "$plugin_file")"
           if [[ "v$yaml_version" != "$version" ]]; then
-            echo "::error::plugin.yaml has version '$yaml_version', the release is '$version'"
+            echo "::error::${plugin_file#./} has version '$yaml_version', the release is '$version'"
             exit 1
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"

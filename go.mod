@@ -6,7 +6,7 @@ toolchain go1.26.11
 
 require (
 	github.com/go-ldap/ldap/v3 v3.4.15
-	github.com/runnelhq/sdk-go v0.3.0
+	github.com/runnelhq/sdk-go v0.4.0
 )
 
 require (

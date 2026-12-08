@@ -16,7 +16,7 @@ import (
 const maxEntries = 100000
 
 type searchConfig struct {
-	Connection   connection        `json:"connection" doc:"LDAP connection (a file in connections/)" schema:"required,connection=ldap"`
+	Connection   connection        `json:"connection" doc:"LDAP connection (a file <name>.connection.yaml)" schema:"required,connection=ldap"`
 	BaseDN       string            `json:"baseDn" doc:"Where the search starts, e.g. OU=Users,DC=example,DC=com; empty: baseDn of the connection"`
 	Filter       string            `json:"filter" doc:"LDAP filter, e.g. (&(objectClass=user)(sAMAccountName={user})); {name} stands for the escaped value of name in filterValues" schema:"default=(objectClass=*)"`
 	FilterValues map[string]string `json:"filterValues" doc:"Values for {name} in filter, escaped for LDAP, e.g. user: ${USER}; never write values from outside directly into filter"`

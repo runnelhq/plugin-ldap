@@ -6,7 +6,7 @@ package main
 
 import runnel "github.com/runnelhq/sdk-go"
 
-// version must match version in plugin.yaml (checked by a test).
+// version must match version in ldap.plugin.yaml (checked by a test).
 const version = "0.2.0"
 
 func newPlugin() *runnel.Plugin {

@@ -281,13 +281,13 @@ func TestCancel(t *testing.T) {
 }
 
 func TestVersionMatchesPluginYAML(t *testing.T) {
-	data, err := os.ReadFile("plugin.yaml")
+	data, err := os.ReadFile("ldap.plugin.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
 	m := regexp.MustCompile(`(?m)^version:\s*(\S+)`).FindSubmatch(data)
 	if m == nil || string(m[1]) != version {
-		t.Errorf("plugin.yaml has version %q, the program %q", m, version)
+		t.Errorf("ldap.plugin.yaml has version %q, the program %q", m, version)
 	}
 }
 
@@ -299,10 +299,9 @@ func TestWithRunnel(t *testing.T) {
 	}
 	s := ldaptest.Start(t)
 	t.Setenv("LDAP_TEST_ADMIN_PW", ldaptest.AdminPassword)
-	p := runneltest.NewProject(t, ".", "plugin.yaml")
-	p.WriteFile("connections/dir.yaml", `kind: Connection
+	p := runneltest.NewProject(t, ".", "ldap.plugin.yaml")
+	p.WriteFile("connections/dir.connection.yaml", `kind: Connection
 apiVersion: runnel/v1
-name: dir
 type: ldap
 with:
   url: `+s.TLSURL+`
@@ -313,7 +312,6 @@ with:
 `)
 	p.WriteFile("workflows/check.workflow.yaml", `kind: Workflow
 apiVersion: runnel/v1
-name: check
 parameters:
   - name: USER
   - name: PASSWORD
