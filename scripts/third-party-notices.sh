@@ -5,7 +5,9 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-name=$(sed -n 's/^name:[[:space:]]*//p' plugin.yaml)
+plugin_file=$(ls ./*.plugin.yaml)
+plugin_file=${plugin_file#./}
+name=${plugin_file%.plugin.yaml}
 # The systems Runnel itself is released for (Makefile and release workflow of Runnel).
 platforms=${PLATFORMS:-"windows/amd64 linux/amd64"}
 

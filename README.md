@@ -10,12 +10,14 @@ u. a.), prüft Anmeldungen, ändert Einträge, liest Einträge als Datensätze i
 | Connection-Typ | `ldap` (mit „Test connection“ im Editor) |
 | Actions | `ldap.search`, `ldap.authenticate`, `ldap.add`, `ldap.modify`, `ldap.delete` |
 | Transforms | `ldap.input` (Eingabe mit „Detect fields“), `ldap.lookup` (Nachschlagen je Datensatz) |
-| Runnel | Actions und Connection-Typ ab S49c, `ldap.input` und `ldap.lookup` ab S50b; Referenz (Ergebnis, Fehler, Grenzen) in Katalog und Hilfe ab E15b |
+| Runnel | ab 1.0 (Dateien und Namen nach ADR 0032, `requires: ">=1.0"`); Version 0.1.0 des Plugins für die Vorabversionen davor |
 | Lizenz | MIT; Lizenzen der Abhängigkeiten in `THIRD_PARTY_NOTICES` und in der SBOM (`.cdx.json`) jedes Archivs |
 
 ## Installieren
 
-Das Plugin gehört in den Ordner `plugins/` eines Runnel-Projekts. Runnel startet es erst, wenn es auf dem Rechner für
+Das Plugin ist ein Ordner `ldap/` mit der Datei `ldap.plugin.yaml` in einem Runnel-Projekt; wo der Ordner liegt, ist
+frei, Vorschlag ist `plugins/`. Es braucht Runnel 1.0 oder neuer (`requires: ">=1.0"`): Ältere Versionen suchen noch
+`plugin.yaml` und finden das Plugin nicht. Runnel startet es erst, wenn es auf dem Rechner für
 dieses Projekt freigegeben ist. Beispiel unter Windows mit dem Projekt `D:\flows`:
 
 **1. Archiv laden und prüfen.** Von den [Releases](https://github.com/runnelhq/plugin-ldap/releases) das Archiv für das
@@ -26,7 +28,7 @@ System laden, dazu `SHA256SUMS`:
 | Windows (x64) | `runnel-plugin-ldap_<version>_windows_amd64.zip` |
 | Linux (x64) | `runnel-plugin-ldap_<version>_linux_amd64.zip` |
 
-Das sind die Systeme, für die es Runnel gibt. Das Archiv eines anderen Systems hilft nicht: Die `plugin.yaml`
+Das sind die Systeme, für die es Runnel gibt. Das Archiv eines anderen Systems hilft nicht: Die `ldap.plugin.yaml`
 darin nennt nur das Programm ihres Systems.
 
 ```powershell
@@ -38,7 +40,7 @@ Wer mehr Sicherheit will, prüft zusätzlich die Herkunft mit der GitHub-CLI:
 `gh attestation verify runnel-plugin-ldap_0.2.0_windows_amd64.zip --repo runnelhq/plugin-ldap`. Zu jedem Archiv gibt
 es eine SBOM (`.cdx.json`, CycloneDX) mit allen eingebauten Komponenten und ihren Lizenzen.
 
-**2. In das Projekt entpacken,** sodass `plugins/ldap/plugin.yaml` entsteht:
+**2. In das Projekt entpacken,** sodass `plugins/ldap/ldap.plugin.yaml` entsteht:
 
 ```powershell
 Expand-Archive .\runnel-plugin-ldap_0.2.0_windows_amd64.zip -DestinationPath D:\flows\plugins
@@ -49,7 +51,7 @@ D:\flows\
 ├─ project.yaml
 └─ plugins\
    └─ ldap\
-      ├─ plugin.yaml
+      ├─ ldap.plugin.yaml
       ├─ README.md            # diese Anleitung, im Editor lesbar
       ├─ bin\ldap.exe
       ├─ LICENSE
@@ -76,7 +78,7 @@ Das Plugin steht dort als `trusted` mit seinen Typen. Danach stehen sie in Workf
 Editors bereit (die Actions in der Gruppe „Plugin: ldap“, `ldap.input` unter den Eingaben, `ldap.lookup` unter „Combine“); `runnel validate D:\flows` prüft die Dateien, die sie nutzen.
 
 **5. Connection anlegen.** Die Actions, `ldap.input` und `ldap.lookup` brauchen eine Connection vom Typ `ldap`, z. B.
-`connections/ad.yaml` (siehe [Connection](#connection)); im Editor prüft „Test connection“ die Anmeldung.
+`connections/ad.connection.yaml` (siehe [Connection](#connection)); im Editor prüft „Test connection“ die Anmeldung.
 
 **Update:** den Ordner `plugins/ldap/` durch den Inhalt des neuen Archivs ersetzen und erneut
 `runnel plugins trust` ausführen. Jede Änderung im Ordner hebt die Freigabe auf; bis dahin meldet Runnel das Plugin als
@@ -86,12 +88,11 @@ Editors bereit (die Actions in der Gruppe „Plugin: ldap“, `ldap.input` unter
 
 ## Connection
 
-`connections/ad.yaml`:
+`connections/ad.connection.yaml` (Name `ad` aus dem Dateinamen, der Ordner ist frei):
 
 ```yaml
 kind: Connection
 apiVersion: runnel/v1
-name: ad
 type: ldap
 with:
   url: ldaps://dc1.example.com          # oder ldap://dc1.example.com mit startTls: true
@@ -316,11 +317,11 @@ verschieben (`modifyDN`), Kerberos/NTLM-Anmeldung.
 | Benchmark | `make bench` |
 | Release-Archive | `make dist` → `dist/*.zip` mit erzeugten `THIRD_PARTY_NOTICES`, je Archiv eine SBOM (`*.cdx.json`, CycloneDX) und `dist/SHA256SUMS`; scheitert, wenn eine Abhängigkeit keine oder keine erlaubte Lizenz hat (MIT, BSD-2/3-Clause, Apache-2.0, ISC) |
 | Lizenzhinweise ansehen | `make notices` |
-| Release veröffentlichen | `version` in `plugin.yaml` und `main.go` erhöhen, mergen, dann Tag `v<version>` pushen oder den Workflow „Release“ auf `main` mit der Version starten; er prüft die Version, testet, baut die Archive mit Herkunftsnachweis und legt das GitHub-Release an |
+| Release veröffentlichen | `version` in `ldap.plugin.yaml` und `main.go` erhöhen, mergen, dann Tag `v<version>` pushen oder den Workflow „Release“ auf `main` mit der Version starten; er prüft die Version, testet, baut die Archive mit Herkunftsnachweis und legt das GitHub-Release an |
 
 Unter Ubuntu verhindert das AppArmor-Profil von `slapd` den Zugriff auf temporäre Ordner; die CI schaltet es ab. Gegen
 ein echtes Active Directory gibt es keine automatischen Tests – dafür einmal von Hand (Suche mit Paging,
 `objectGUID`/`objectSid`, Anmeldung mit `user@domain`).
 
-Die Version in `plugin.yaml` und `version` in `main.go` passen zum Tag (`v0.2.0`); ein Test prüft das. Änderungen
+Die Version in `ldap.plugin.yaml` und `version` in `main.go` passen zum Tag (`v0.2.0`); ein Test prüft das. Änderungen
 stehen in [CHANGELOG.md](CHANGELOG.md).

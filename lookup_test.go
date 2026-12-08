@@ -226,12 +226,11 @@ func TestLookupWithRunnel(t *testing.T) {
 		t.Skip("RUNNEL_BIN is not set")
 	}
 	s := ldaptest.Start(t)
-	p := runneltest.NewProject(t, ".", "plugin.yaml")
-	p.WriteFile("connections/dir.yaml", "kind: Connection\napiVersion: runnel/v1\nname: dir\ntype: ldap\nwith:\n  url: "+s.TLSURL+"\n  caFile: "+s.CAFile+"\n  baseDn: dc=example,dc=org\n")
+	p := runneltest.NewProject(t, ".", "ldap.plugin.yaml")
+	p.WriteFile("connections/dir.connection.yaml", "kind: Connection\napiVersion: runnel/v1\ntype: ldap\nwith:\n  url: "+s.TLSURL+"\n  caFile: "+s.CAFile+"\n  baseDn: dc=example,dc=org\n")
 	p.WriteFile("logins.csv", "login\nbob\nnobody\nalice\n")
 	p.WriteFile("pipelines/enrich.pipeline.yaml", `kind: Pipeline
 apiVersion: runnel/v1
-name: enrich
 transforms:
   - id: read
     type: csv.input

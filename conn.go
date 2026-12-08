@@ -16,7 +16,7 @@ import (
 	runnel "github.com/runnelhq/sdk-go"
 )
 
-// connection is the connection type "ldap": a file in connections/ of the project.
+// connection is the connection type "ldap": a file <name>.connection.yaml in the project.
 type connection struct {
 	runnel.ConnectionInfo
 	URL              string `json:"url" doc:"Address of the server: ldaps://host (TLS, port 636) or ldap://host (port 389), e.g. ldaps://dc1.example.com" schema:"required,example=ldaps://dc1.example.com"`

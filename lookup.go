@@ -16,7 +16,7 @@ import (
 
 // lookupConfig is the configuration of the transform ldap.lookup.
 type lookupConfig struct {
-	Connection connection   `json:"connection" doc:"LDAP connection (a file in connections/)" schema:"required,connection=ldap"`
+	Connection connection   `json:"connection" doc:"LDAP connection (a file <name>.connection.yaml)" schema:"required,connection=ldap"`
 	BaseDN     string       `json:"baseDn" doc:"Where the search starts, e.g. OU=Users,DC=example,DC=com; empty: baseDn of the connection"`
 	Filter     string       `json:"filter" doc:"LDAP filter that finds the entry of a record, e.g. (&(objectClass=user)(mail={email})); {name} stands for the escaped value of the field name of the record" schema:"required,example=(sAMAccountName={login})"`
 	Scope      string       `json:"scope" doc:"sub: baseDn and all entries below it, one: only the entries directly below, base: only baseDn itself" schema:"enum=sub|one|base,default=sub"`
