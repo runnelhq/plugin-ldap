@@ -1,5 +1,7 @@
-# Runnel-Plugin "ldap". Ziele: make build | test | lint | fuzz | dist | runnel-test
+# Runnel-Plugin "ldap". Ziele: make build | test | lint | fuzz | dist | cover | vulncheck | runnel-test
 GOLANGCI_LINT_VERSION   := v2.15.0
+GOVULNCHECK_VERSION     := v1.9.0
+GOVULNCHECK             := bin/tools/$(GOVULNCHECK_VERSION)/govulncheck
 CYCLONEDX_GOMOD_VERSION := v1.12.0
 CYCLONEDX_GOMOD         := bin/tools/$(CYCLONEDX_GOMOD_VERSION)/cyclonedx-gomod
 # Ohne passendes golangci-lint im PATH: make lint GOLANGCI_LINT=bin/tools/golangci-lint
@@ -8,7 +10,7 @@ FUZZTIME      ?= 30s
 # Runnel für die Tests gegen den Host, z. B. RUNNEL_BIN=../runnel/bin/runnel
 RUNNEL_BIN    ?=
 
-.PHONY: build test lint fmt fuzz bench dist notices runnel-test clean
+.PHONY: build test lint fmt fuzz bench dist notices cover vulncheck runnel-test clean
 
 ## build: Plugin für dieses System nach bin/ bauen
 build:
@@ -45,6 +47,17 @@ dist: $(CYCLONEDX_GOMOD)
 notices:
 	@scripts/third-party-notices.sh
 
+## cover: Testabdeckung, auch über Paketgrenzen (bin/cover.out, bin/cover.html) (Tests mit LDAP-Server nur mit slapd)
+cover:
+	mkdir -p bin
+	go test -coverpkg=./... -coverprofile=bin/cover.out ./...
+	go tool cover -html=bin/cover.out -o bin/cover.html
+	go tool cover -func=bin/cover.out | tail -1
+
+## vulncheck: bekannte Schwachstellen in Abhängigkeiten und der Go-Standardbibliothek (wie die CI)
+vulncheck: $(GOVULNCHECK)
+	$(GOVULNCHECK) ./...
+
 ## runnel-test: nur die Tests gegen Runnel (RUNNEL_BIN nötig)
 runnel-test:
 	@test -n "$(RUNNEL_BIN)" || (echo "set RUNNEL_BIN to the runnel program" && exit 2)
@@ -58,3 +71,6 @@ bin/tools/golangci-lint:
 
 $(CYCLONEDX_GOMOD):
 	GOBIN=$(CURDIR)/$(dir $@) go install github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@$(CYCLONEDX_GOMOD_VERSION)
+
+$(GOVULNCHECK):
+	GOBIN=$(CURDIR)/$(dir $@) go install golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION)
