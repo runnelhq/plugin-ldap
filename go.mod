@@ -2,7 +2,7 @@ module github.com/runnelhq/plugin-ldap
 
 go 1.26.0
 
-toolchain go1.26.11
+toolchain go1.26.12
 
 require (
 	github.com/go-ldap/ldap/v3 v3.4.15
