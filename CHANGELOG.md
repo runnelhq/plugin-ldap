@@ -1,5 +1,12 @@
 # Änderungen
 
+## Unveröffentlicht
+
+### Behoben
+
+- Gebaut mit Go 1.26.12 statt 1.26.11: GO-2026-7052 in `net/http` der Standardbibliothek (über `go-ldap` und
+  `go-ntlmssp` im Plugin enthalten).
+
 ## v0.2.0 (2026-12-08)
 
 ### Bruch
